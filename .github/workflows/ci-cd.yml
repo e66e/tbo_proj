@@ -1,0 +1,139 @@
+name: DevSecOps CI/CD
+
+on:
+  push:
+    branches:
+      - "**" # uruchamia się dla main (:latest) oraz każdej nowej gałęzi (:beta)
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@<wersja>
+      - uses: actions/setup-java@<wersja>
+        with:
+          distribution: temurin
+          java-version: "<wersja_java_z_pom>"
+          cache: maven
+      - name: Run unit tests
+        run: mvn -B test
+
+  sast:
+    name: SAST (SpotBugs + FindSecBugs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@<wersja>
+      - uses: actions/setup-java@<wersja>
+        with:
+          distribution: temurin
+          java-version: "<wersja_java_z_pom>"
+          cache: maven
+      - name: Compile and run SpotBugs
+        run: mvn -B compile spotbugs:check
+      - name: Upload SpotBugs report
+        if: always()
+        uses: actions/upload-artifact@<wersja>
+        with:
+          name: spotbugs-report
+          path: target/spotbugs*
+
+  sca:
+    name: SCA (OWASP Dependency-Check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@<wersja>
+      - uses: actions/setup-java@<wersja>
+        with:
+          distribution: temurin
+          java-version: "<wersja_java_z_pom>"
+          cache: maven
+      - name: Run OWASP Dependency-Check
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: mvn -B org.owasp:dependency-check-maven:check
+      - name: Upload Dependency-Check report
+        if: always()
+        uses: actions/upload-artifact@<wersja>
+        with:
+          name: dependency-check-report
+          path: target/dependency-check-report.*
+
+  dast:
+    name: DAST (OWASP ZAP)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@<wersja>
+      - uses: actions/setup-java@<wersja>
+        with:
+          distribution: temurin
+          java-version: "<wersja_java_z_pom>"
+          cache: maven
+      - name: Package JAR temporarily for DAST
+        run: mvn -B -DskipTests package
+      - name: Start Spring Boot app in background
+        run: |
+          JAR_FILE=$(ls target/*.jar | grep -v original | head -n 1)
+          nohup java -jar "$JAR_FILE" > app.log 2>&1 &
+          echo $! > app.pid
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8080/ > /dev/null; then
+              echo "Application is up!"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Application failed to start:"
+          cat app.log
+          exit 1
+      - name: Run OWASP ZAP scan
+        run: |
+          mkdir -p zap-report && chmod 777 zap-report
+          # Dla skanu pasywnego użyj zap-baseline.py; do wykrywania np. SQLi/XSS aktywnie użyj zap-full-scan.py
+          docker run --rm --network host \
+            -v "$(pwd)/zap-report:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://localhost:8080 -r zap-report.html -J zap-report.json
+      - name: Stop app
+        if: always()
+        run: |
+          if [ -f app.pid ]; then kill "$(cat app.pid)" || true; fi
+      - name: Upload ZAP report
+        if: always()
+        uses: actions/upload-artifact@<wersja>
+        with:
+          name: zap-report
+          path: zap-report/
+
+  docker-build-push:
+    name: Build and Push Docker Image
+    if: github.event_name == 'push'
+    needs: [unit-tests, sast, sca, dast]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@<wersja>
+      - name: Determine Docker tag
+        id: tag
+        run: |
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            echo "image_tag=latest" >> "$GITHUB_OUTPUT"
+          else
+            echo "image_tag=beta" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Log in to Docker Hub
+        uses: docker/login-action@<wersja>
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build and push image
+        uses: docker/build-push-action@<wersja>
+        with:
+          context: .
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/spring-thymeleaf-crud:${{ steps.tag.outputs.image_tag }}
