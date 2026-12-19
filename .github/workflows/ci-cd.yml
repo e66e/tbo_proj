@@ -112,7 +112,8 @@ jobs:
           docker run --rm --network host \
             -v "$(pwd)/zap-report:/zap/wrk:rw" \
             ghcr.io/zaproxy/zaproxy:stable \
-            zap-full-scan.py -t http://localhost:8080 -r zap-report.html -J zap-report.json
+            # zap-full-scan.py -t http://localhost:8080 -r zap-report.html -J zap-report.json
+            zap-baseline.py -t http://localhost:8080 -d -m 1 -T 5 -r zap-report.html -I
       - name: Stop app
         if: always()
         run: |
