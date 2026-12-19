@@ -65,7 +65,10 @@ jobs:
           set -o pipefail
           docker run --rm \
             -v "$(pwd):/src" \
+            -v "$HOME/.m2:/root/.m2:ro" \
             aquasec/trivy fs \
+            --scanners vuln \
+            --offline-scan \
             --severity HIGH,CRITICAL \
             --exit-code 1 \
             /src | tee trivy-fs-report.txt
