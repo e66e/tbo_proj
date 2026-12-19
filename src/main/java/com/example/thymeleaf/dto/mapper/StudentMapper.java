@@ -7,7 +7,12 @@ import com.example.thymeleaf.entity.Student;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
+import java.sql.Date;
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
@@ -54,8 +59,48 @@ public class StudentMapper {
 
     public static List<StudentResponseDTO> toDTO(List<Student> students) {
         return students.stream()
-                .map(student -> toDTO(student))
+                .map(StudentMapper::toDTO)
                 .collect(Collectors.toList());
+    }
+
+    public static Student toEntity(Map<String, Object> row) {
+        Student student = new Student();
+        student.setId((String) row.get("id"));
+        student.setName((String) row.get("name"));
+        student.setEmail((String) row.get("email"));
+        student.setBirthday(toLocalDate(row.get("birthday")));
+        student.setCreatedAt(toLocalDateTime(row.get("created_at")));
+        student.setUpdatedAt(toLocalDateTime(row.get("updated_at")));
+        return student;
+    }
+
+    private static LocalDate toLocalDate(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LocalDate) {
+            return (LocalDate) value;
+        }
+        if (value instanceof Date) {
+            return ((Date) value).toLocalDate();
+        }
+        if (value instanceof Timestamp) {
+            return ((Timestamp) value).toLocalDateTime().toLocalDate();
+        }
+        throw new IllegalArgumentException("Cannot convert " + value.getClass() + " to LocalDate");
+    }
+
+    private static LocalDateTime toLocalDateTime(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LocalDateTime) {
+            return (LocalDateTime) value;
+        }
+        if (value instanceof Timestamp) {
+            return ((Timestamp) value).toLocalDateTime();
+        }
+        throw new IllegalArgumentException("Cannot convert " + value.getClass() + " to LocalDateTime");
     }
 
 }

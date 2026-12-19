@@ -64,13 +64,37 @@ push / pull_request
 
 ## Konfiguracja repozytorium (GitHub)
 
-* **Ochrona gałęzi `main`:** [opisz zastosowaną regułę Branch Protection / Ruleset – kto może wykonywać push i zatwierdzać PR].
-* **Tworzenie nowych gałęzi:** [opisz konfigurację uprawnień dla użytkowników / Collaborators oraz ograniczenia platformy GitHub].
-* **Dostęp dla prowadzącego:** nadano uprawnienia użytkownikowi `@siewer` ([potwierdź]).
-* **Sekrety (Settings → Secrets and variables → Actions):**
+### Ochrona gałęzi `main` (Ruleset: `Default-branch-rules`)
+
+Dostęp do gałęzi domyślnej (`main`) zabezpieczony jest aktywnym Rulesetem (`Settings → Rules → Rulesets → Default-branch-rules`, status: **Active**), obejmującym wyłącznie cel `Default` (`main`).
+
+* **Bypass list:** `Repository admin` (tryb `Always allow`) – wyłącznie właściciel repozytorium (`e66e`) może omijać reguły ochrony i wprowadzać bezpośrednie zmiany na `main`.
+* **Reguły ochrony:**
+  * `Restrict deletions` – blokuje usunięcie gałęzi `main`.
+  * `Block force pushes` – blokuje nadpisywanie historii (`git push --force`) na `main`.
+  * `Restrict updates` – ogranicza aktualizowanie gałęzi `main` (zarówno bezpośredni `push`, jak i `Merge pull request`) wyłącznie do osób z *Bypass list* (`Repository admin`).
+  * `Require a pull request before merging` – wymaga wprowadzania zmian przez Pull Request dla użytkowników spoza *Bypass list*.
+  * `Require status checks to pass` – wymaga pozytywnego przejścia poniższych jobów CI/CD przed zmergowaniem PR:
+    * `Unit Tests`
+    * `SAST (Semgrep)`
+    * `SCA (Trivy fs)`
+    * `DAST (OWASP ZAP)`
+* **Pozostałe ustawienia:** opcja `Restrict creations` pozostaje odznaczona, aby nie blokować pracy na gałęziach roboczych.
+
+### Tworzenie nowych gałęzi i ograniczenia platformy GitHub
+
+* Wypchnięcie zmiany na gałąź inną niż `main` uruchamia workflow CI/CD i buduje obraz Docker z tagiem `:beta`, natomiast push na `main` – z tagiem `:latest`.
+* **Ograniczenie konta osobistego GitHub:** osoby z zewnątrz nie mogą samodzielnie tworzyć gałęzi bezpośrednio w cudzym repozytorium, a samego otwierania Pull Requestów (np. z forków) nie da się całkowicie zablokować. Dlatego:
+  * **Nowe gałęzie** mogą tworzyć zaproszeni współpracownicy (*Collaborators*, bez roli administratora – obejmują ich reguły na `main`), a pozostali użytkownicy pracują w modelu *fork → Pull Request*.
+  * **Bezpośrednie pushe oraz mergowanie zmian do `main`** pozostają zablokowane dla wszystkich użytkowników poza właścicielem repozytorium (`e66e`).
+
+### Uprawnienia, sekrety i rejestr obrazów
+
+* **Dostęp dla prowadzącego:** nadano uprawnienia użytkownikowi `@siewer` **[potwierdź w `Settings → Collaborators`]**.
+* **Sekrety (`Settings → Secrets and variables → Actions`):**
   * `DOCKERHUB_USERNAME`
   * `DOCKERHUB_TOKEN`
-* **Repozytorium obrazów Docker Hub:** [link do publicznego repozytorium na hub.docker.com].
+* **Repozytorium obrazów Docker Hub:** [link do publicznego repozytorium na hub.docker.com]
 
 ## Raport z bazowego uruchomienia pipeline'u
 
