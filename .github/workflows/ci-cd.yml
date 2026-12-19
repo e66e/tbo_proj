@@ -109,12 +109,12 @@ jobs:
       - name: Run OWASP ZAP scan
         run: |
           mkdir -p zap-report && chmod 777 zap-report
-          # Komenda zap-baselnie.py ... zastapila ponizsza komende. Powod: full-scan nie wykonal sie w ciagu 30 min
-          # zap-full-scan.py -t http://localhost:8080 -r zap-report.html -J zap-report.json
+          # zap-baseline.py -t http://localhost:8080 -d -m 1 -T 5 -r zap-report.html -I
+
           docker run --rm --network host \
             -v "$(pwd)/zap-report:/zap/wrk:rw" \
             ghcr.io/zaproxy/zaproxy:stable \
-            zap-baseline.py -t http://localhost:8080 -d -m 1 -T 5 -r zap-report.html -I
+            zap-full-scan.py -t http://localhost:8080 -r zap-report.html -J zap-report.json
       - name: Stop app
         if: always()
         run: |
