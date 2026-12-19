@@ -13,7 +13,7 @@
 4. OWASP ZAP
 5. Budowanie obrazu
 6. Trivy image
-7. Push na Docker Hub
+7. Jeżeli wszystkie poprzednie kroki zakończyły się sukcesem, wtedy wykonywany jest push na DockerHub
 
 ### Zasady tagowania:
 

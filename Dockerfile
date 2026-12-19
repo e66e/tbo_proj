@@ -6,6 +6,8 @@ RUN mvn -B -DskipTests package
 
 FROM eclipse-temurin:11-jre
 WORKDIR /app
-COPY --from=build /app/target/*.jar app.jar
+RUN groupadd --system app && useradd --system --gid app app
+COPY --chown=app:app --from=build /app/target/*.jar app.jar
+USER app
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]
